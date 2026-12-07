@@ -149,6 +149,7 @@ export default function Home() {
           {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
           {p.peak&&<p className="muted">Usually busy · {p.peak}</p>}
+          {p.note&&<p className="place-note"><strong>Note</strong> · {p.note}</p>}
           <div className="card-actions"><button className="button" onClick={()=>addStop(p)}>＋ Trail</button><a className="button" href={directions([p])} target="_blank" rel="noreferrer">Directions ↗</a><button className="button" onClick={()=>requireUser("edit_place",p)}>Edit</button></div>
         </article>)}</div>
       </>}
