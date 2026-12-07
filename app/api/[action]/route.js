@@ -2,7 +2,7 @@ import {createHmac} from "node:crypto";
 import {NextResponse} from "next/server";
 import {database} from "../../../lib/database";
 
-const writeActions = new Set(["profile","place","edit_place","queue","closure","list","delete_list"]);
+const writeActions = new Set(["profile","place","edit_place","queue","closure","list","edit_list","delete_list"]);
 const reply = (body,status=200,headers={}) => NextResponse.json(body,{status,headers:{"Cache-Control":"no-store",...headers}});
 
 export async function GET(_request,{params}) {
@@ -14,7 +14,7 @@ export async function GET(_request,{params}) {
     db.from("makan_places").select("id,name,address,lat,lng,venue,tags,peak,note,revision,opening_hours").order("name").limit(500),
     db.from("makan_reports").select("place_id,kind,detail,expires_at").order("created_at",{ascending:false}).limit(1000),
     user && db.from("makan_profiles").select("handle").eq("uid",user.id).maybeSingle(),
-    user && db.from("makan_lists").select("slug,title,stops,is_public").eq("owner",user.id).order("created_at",{ascending:false}).limit(100)
+    user && db.from("makan_lists").select("slug,title,stops,is_public,revision").eq("owner",user.id).order("created_at",{ascending:false}).limit(100)
   ]);
   if ([places,reports,profile,lists].some(result=>result?.error)) return reply({error:"Unable to load MakanMana right now."},503);
   return reply({places:places.data,reports:reports.data,user:!!user,handle:profile?.data?.handle,lists:lists?.data});

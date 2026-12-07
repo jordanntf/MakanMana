@@ -17,6 +17,8 @@ export default function Home() {
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [draft,setDraft]=useState([]);
+  const [trailEditor,setTrailEditor]=useState(null);
+  const [selectedStop,setSelectedStop]=useState("");
   const [placeTags,setPlaceTags]=useState([]);
   const [mapsLink,setMapsLink]=useState("");
   const [spotFields,setSpotFields]=useState({name:"",address:""});
@@ -78,7 +80,7 @@ export default function Home() {
       const response=await fetch("/api/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
       const result=await response.json();
       if (!response.ok) {
-        if (action==="edit_place"&&response.status===409) await refresh();
+        if ((action==="edit_place"||action==="edit_list")&&response.status===409) await refresh();
         throw Error(result.error);
       }
       if (action==="google") { location.assign(result.url); return true; }
@@ -118,7 +120,33 @@ export default function Home() {
   function addStop(p){
     if(draft.some(s=>s.place===p.id)){setNotice(p.name+" is already in your trail.");return;}
     if(draft.length>=stopsLimit){setNotice("This trail already has four stops.");return;}
+    if(!trailEditor) setTrailEditor({title:"",is_public:false});
     setDraft([...draft,{place:p.id,note:""}]);setNotice(p.name+" added to your trail.");setModal(null);
+  }
+  function openTrailEditor(trail=null) {
+    if (!data.user) { show("signin"); return; }
+    setError("");
+    setSelectedStop("");
+    setTrailEditor(trail ? {slug:trail.slug,revision:trail.revision,title:trail.title,is_public:trail.is_public}
+      : {title:"",is_public:false});
+    setDraft(trail?.stops||[]);
+  }
+  function closeTrailEditor() {
+    setTrailEditor(null);
+    setDraft([]);
+    setSelectedStop("");
+    setError("");
+  }
+  async function saveTrail(event) {
+    event.preventDefault();
+    if (!data.user) { show("signin"); return; }
+    if (!trailEditor||!draft.length) return;
+    const editing=!!trailEditor.slug;
+    const saved=await write(editing?"edit_list":"list",{
+      slug:trailEditor.slug,revision:trailEditor.revision,title:trailEditor.title,
+      public:trailEditor.is_public,stops:draft
+    },editing?"Trail updated.":"Trail saved.");
+    if (saved) closeTrailEditor();
   }
   function shift(index,delta) {
     const next=[...draft];[next[index],next[index+delta]]=[next[index+delta],next[index]];setDraft(next);
@@ -154,16 +182,40 @@ export default function Home() {
         </article>)}</div>
       </>}
       {tab==="My trails"&&<section className="secondary"><h1>My trails</h1>
-        <div className="card"><h2>Plan a trail</h2>
-          {!draft.length?<p>Add food spots from Explore to start a trail.</p>:<form onSubmit={event=>{event.preventDefault();if(!data.user){show("signin");return;}write("list",{...fields(event),public:new FormData(event.currentTarget).has("public"),stops:draft},"Trail saved.").then(ok=>{if(ok)setDraft([]);});}}>
-            <label>Trail name<input name="title" required maxLength={100}/></label>
-            <ol className="stops">{draft.map((s,i)=><li key={s.place}><div><strong>{byId[s.place]?.name}</strong><div className="row"><button type="button" className="button" disabled={!i} onClick={()=>shift(i,-1)} aria-label="Move stop up">↑</button><button type="button" className="button" disabled={i===draft.length-1} onClick={()=>shift(i,1)} aria-label="Move stop down">↓</button><button type="button" className="button" onClick={()=>setDraft(draft.filter(x=>x.place!==s.place))}>Remove</button></div></div>
-              <input aria-label="Dish or stop note" placeholder="Dish or stop note" maxLength={280} value={s.note} onChange={e=>setDraft(draft.map((x,j)=>i===j?{...x,note:e.target.value}:x))}/></li>)}</ol>
-            <label className="check"><input type="checkbox" name="public"/> Allow anyone with the link to view</label>
-            <div className="row"><button className="button primary" disabled={busy}>Save trail</button><a className="button" href={trailLink(draft)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></div>
-          </form>}
-        </div>
-        {data.lists?.map(l=><article className="card" key={l.slug}><h3>{l.title}</h3><p>{l.stops.map(s=>byId[s.place]?.name).filter(Boolean).join(" → ")}</p><div className="row"><a className="button" href={trailLink(l.stops)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>{l.is_public&&<button className="button" onClick={()=>show("share_list",{url:new URL("/list/"+l.slug,location.origin).href})}>Share page</button>}<button className="button" onClick={()=>show("delete_list",l)}>Delete</button></div></article>)}
+        {!trailEditor&&<button className="button primary trail-create" onClick={()=>openTrailEditor()}>＋ New food trail</button>}
+        {trailEditor&&<article className="card">
+          <h2>{trailEditor.slug?"Edit food trail":"New food trail"}</h2>
+          <form onSubmit={saveTrail}>
+            <label>Trail name<input name="title" required maxLength={100} value={trailEditor.title} onChange={e=>setTrailEditor({...trailEditor,title:e.target.value})}/></label>
+            {draft.length<stopsLimit&&<div className="row">
+              <label>Add a food spot
+                <select value={selectedStop} onChange={e=>setSelectedStop(e.target.value)}>
+                  <option value="">Choose a food spot</option>
+                  {places.filter(p=>!draft.some(stop=>stop.place===p.id)).map(p=><option key={p.id} value={p.id}>{p.name} · {p.address}</option>)}
+                </select>
+              </label>
+              <button type="button" className="button" disabled={!byId[selectedStop]||busy} onClick={()=>{addStop(byId[selectedStop]);setSelectedStop("");}}>Add stop</button>
+            </div>}
+            {!draft.length&&<p className="muted">Add at least one food spot to save your trail.</p>}
+            {draft.length>0&&<ol className="stops">{draft.map((s,i)=><li key={s.place}><div><strong>{byId[s.place]?.name||"Food spot unavailable"}</strong><div className="row">
+              <button type="button" className="button" disabled={!i||busy} onClick={()=>shift(i,-1)} aria-label="Move stop up">↑</button>
+              <button type="button" className="button" disabled={i===draft.length-1||busy} onClick={()=>shift(i,1)} aria-label="Move stop down">↓</button>
+              <button type="button" className="button" disabled={busy} onClick={()=>setDraft(draft.filter((_,j)=>j!==i))}>Remove</button>
+            </div></div><input aria-label="Dish or stop note" placeholder="Dish or stop note" maxLength={280} value={s.note||""} onChange={e=>setDraft(draft.map((x,j)=>i===j?{...x,note:e.target.value}:x))}/></li>)}</ol>}
+            <label className="check"><input type="checkbox" checked={trailEditor.is_public} onChange={e=>setTrailEditor({...trailEditor,is_public:e.target.checked})}/> Allow anyone with the link to view</label>
+            <div className="row">
+              <button className="button primary" disabled={busy||!draft.length}>{trailEditor.slug?"Save changes":"Save trail"}</button>
+              <button type="button" className="button" disabled={busy} onClick={closeTrailEditor}>Cancel</button>
+              {trailLink(draft)&&<a className="button" href={trailLink(draft)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>}
+            </div>
+          </form>
+        </article>}
+        {data.lists?.map(l=><article className="card" key={l.slug}><h3>{l.title}</h3><p>{l.stops.map(s=>byId[s.place]?.name).filter(Boolean).join(" → ")}</p><div className="row">
+          {trailLink(l.stops)&&<a className="button" href={trailLink(l.stops)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>}
+          {l.is_public&&<button className="button" onClick={()=>show("share_list",{url:new URL("/list/"+l.slug,location.origin).href})}>Share page</button>}
+          <button className="button" disabled={busy||!!trailEditor} onClick={()=>openTrailEditor(l)}>Edit</button>
+          <button className="button" disabled={busy||trailEditor?.slug===l.slug} onClick={()=>show("delete_list",l)}>Delete</button>
+        </div></article>)}
       </section>}
       {error&&!modal&&<p className="notice" role="alert">{error}</p>}
     </main>
