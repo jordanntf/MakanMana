@@ -11,7 +11,7 @@ export async function GET(_request,{params}) {
   const db = await database();
   const {data:{user}} = await db.auth.getUser();
   const [places,reports,profile,lists] = await Promise.all([
-    db.from("makan_places").select("id,name,address,lat,lng,venue,tags,peak,note,revision").order("name").limit(500),
+    db.from("makan_places").select("id,name,address,lat,lng,venue,tags,peak,note,revision,opening_hours").order("name").limit(500),
     db.from("makan_reports").select("place_id,kind,detail,expires_at").order("created_at",{ascending:false}).limit(1000),
     user && db.from("makan_profiles").select("handle").eq("uid",user.id).maybeSingle(),
     user && db.from("makan_lists").select("slug,title,stops,is_public").eq("owner",user.id).order("created_at",{ascending:false}).limit(100)

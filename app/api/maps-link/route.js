@@ -1,7 +1,7 @@
 import {createHmac} from "node:crypto";
 import {database} from "../../../lib/database";
 import {detailsFromMapsLink,parseMapsLink} from "../../../lib/maps-link.mjs";
-import {lookupSpotAddress} from "../../../lib/spot-address.mjs";
+import {lookupSpotDetails} from "../../../lib/spot-address.mjs";
 
 const reply = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 
@@ -43,9 +43,8 @@ export async function POST(request) {
 
   const details=detailsFromMapsLink(link.url);
   if (!details.name) return reply({error:"This link does not include a place name. Open a specific food spot in Google Maps or enter its details below."},422);
-  if (!details.address) {
-    const address=await lookupSpotAddress(details);
-    if (address) Object.assign(details,{address,addressSource:"openstreetmap"});
-  }
+  const match=await lookupSpotDetails(details);
+  if (!details.address&&match.address) Object.assign(details,{address:match.address,addressSource:"openstreetmap"});
+  if (match.openingHours) details.openingHours=match.openingHours;
   return reply(details);
 }

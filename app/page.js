@@ -65,7 +65,7 @@ export default function Home() {
     if (type==="place"||type==="edit_place") {
       setMapsLink("");
       setSpotFields(type==="edit_place" ? {
-        name:place.name,address:place.address,lat:place.lat??undefined,lng:place.lng??undefined
+        name:place.name,address:place.address,openingHours:place.opening_hours??"",lat:place.lat??undefined,lng:place.lng??undefined
       } : {name:"",address:""});
       setImportMessage("");
     }
@@ -97,8 +97,10 @@ export default function Home() {
       const response=await fetch("/api/maps-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:mapsLink})});
       const details=await response.json();
       if (!response.ok) throw Error(details.error);
-      setSpotFields(current=>({...current,name:details.name,address:details.address||current.address,lat:details.lat,lng:details.lng}));
-      setImportMessage(details.addressSource==="openstreetmap"
+      setSpotFields(current=>({...current,name:details.name,address:details.address||current.address,openingHours:details.openingHours||current.openingHours,lat:details.lat,lng:details.lng}));
+      setImportMessage(details.openingHours
+        ? "Opening hours suggested from OpenStreetMap. Check them before saving."
+        : details.addressSource==="openstreetmap"
         ? "Address suggested from OpenStreetMap. Check it before saving."
         : details.address?"Check the imported name and address before saving.":"Name imported. Check it and add the address or landmark.");
     } catch (cause) {
@@ -141,8 +143,9 @@ export default function Home() {
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
         {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try clearing the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
         <div className="cards">{shown.map(p=><article className="card" key={p.id}>
-          <div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}<span className={p.closure?"status closure":"status"}>{p.closure?"Closure reported":"Hours unverified"}</span></div>
+          {(p.venue||p.closure)&&<div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}{p.closure&&<span className="status closure">Closure reported</span>}</div>}
           <h3><button className="text-button" onClick={()=>show("details",p)}>{p.name}</button></h3><p>{p.address}</p>
+          {p.opening_hours&&<p className="muted">Opening hours · {p.opening_hours}</p>}
           {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
           {p.peak&&<p className="muted">Usually busy · {p.peak}</p>}
@@ -180,6 +183,7 @@ export default function Home() {
         {importMessage&&<p role="status" className="muted">{importMessage}</p>}
         <label>Name<input name="name" value={spotFields.name} onChange={e=>setSpotFields({...spotFields,name:e.target.value,lat:undefined,lng:undefined})} required minLength={2} maxLength={100} autoFocus/></label>
         <label>Address or landmark<input name="address" value={spotFields.address} onChange={e=>setSpotFields({...spotFields,address:e.target.value,...(modal.type==="edit_place"&&{lat:undefined,lng:undefined})})} required minLength={3} maxLength={240}/></label>
+        <label>Opening hours (optional)<input name="opening_hours" value={spotFields.openingHours??""} onChange={e=>setSpotFields({...spotFields,openingHours:e.target.value})} placeholder="e.g. Mon–Sat, 9 am–8 pm" maxLength={240}/></label>
         {spotFields.lat!==undefined&&<><input type="hidden" name="lat" value={spotFields.lat}/><input type="hidden" name="lng" value={spotFields.lng}/></>}
         <div className="tags">{diets.map(tag=><button type="button" key={tag} className="chip" aria-pressed={placeTags.includes(tag)} onClick={()=>setPlaceTags(placeTags.includes(tag)?placeTags.filter(x=>x!==tag):[...placeTags,tag])}>{tag}</button>)}</div>
         <label>Typical peak hours<input name="peak" defaultValue={modal.place?.peak??""} placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
@@ -205,6 +209,7 @@ export default function Home() {
       </form>}
       {modal.type==="delete_list"&&<><p>{modal.place.title}</p><button className="button primary" disabled={busy} onClick={()=>write("delete_list",{slug:modal.place.slug},"Trail deleted.")}>Delete trail</button></>}
       {modal.type==="details"&&<><p>{modal.place.address}</p>
+        {modal.place.opening_hours&&<p>Opening hours · {modal.place.opening_hours}</p>}
         {modal.place.note&&<p className="place-note">{modal.place.note}</p>}
         {modal.place.closure&&<p className="notice">Community closure report · {modal.place.closure.detail}</p>}
         {modal.place.queue&&<p>Reported wait · {modal.place.queue.detail}</p>}
@@ -213,6 +218,6 @@ export default function Home() {
         <button className="button" onClick={()=>requireUser("queue",modal.place)}>Report queue</button><button className="button" onClick={()=>requireUser("closure",modal.place)}>Report closure</button>
         <a className="button primary" href={directions([modal.place])} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></div></>}
     </section></div>}
-    <footer><span>MakanMana</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Address data © OpenStreetMap contributors</a></footer>
+    <footer><span>MakanMana</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Place data © OpenStreetMap contributors</a></footer>
   </>;
 }
