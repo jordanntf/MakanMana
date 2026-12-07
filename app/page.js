@@ -63,15 +63,32 @@ export default function Home() {
       const payload=await response.json();
       if (!response.ok) throw Error(payload.error);
       setData(payload);
+      if (payload.user) {
+        setModal(current=>["signin","code"].includes(current?.type) ? null : current);
+      }
       setLoadError("");
     } catch(e) { setLoadError(e.message||"Unable to load MakanMana."); }
     finally {setLoading(false);}
   }
   useEffect(()=>{
     refresh();
-    if (new URLSearchParams(location.search).has("auth")) setNotice("Sign-in link expired or was opened in a different browser. Request a new email.");
+    const url = new URL(location.href);
+    const auth = url.searchParams.get("auth");
+    if (auth === "error") setNotice("Sign-in link expired or was opened in a different browser. Request a new email.");
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("makanmana-auth");
+    if (channel) channel.onmessage = () => refresh();
+    if (auth === "complete") channel?.postMessage("signed-in");
+    if (auth) {
+      url.searchParams.delete("auth");
+      history.replaceState(history.state,"",url);
+    }
+    window.addEventListener("focus",refresh);
     const interval=setInterval(refresh,60000);
-    return ()=>clearInterval(interval);
+    return ()=>{
+      clearInterval(interval);
+      window.removeEventListener("focus",refresh);
+      channel?.close();
+    };
   },[]);
   useEffect(()=>{
     if (!modal) return;
@@ -166,9 +183,17 @@ export default function Home() {
       {error&&<p className="notice" role="alert">{error}</p>}
       {modal.type==="signin"&&<form onSubmit={e=>{e.preventDefault();const values=fields(e);setEmail(values.email);write("request",values,"",true).then(ok=>{if(ok)setModal({type:"code"});});}}>
         <label>Email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" autoFocus required maxLength={254}/></label><button className="button primary" disabled={busy}>Send sign-in email</button></form>}
-      {modal.type==="code"&&<form onSubmit={submit("verify","You’re signed in.",{email})}><p>Open the sign-in email sent to <strong>{email}</strong>. If it contains a code, enter it here.</p>
-        <label>One-time code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoFocus/></label><button className="button primary" disabled={busy}>Verify code</button>
-        <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new sign-in email was sent.",true)}>Resend email</button></form>}
+      {modal.type==="code"&&<>
+        <p>Open the newest sign-in email sent to <strong>{email}</strong> and click its link in this browser. If it opens a new tab, this tab will sign in too.</p>
+        <details>
+          <summary>My email has a code</summary>
+          <form onSubmit={submit("verify","You’re signed in.",{email})}>
+            <label>One-time code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
+            <button className="button primary" disabled={busy}>Verify code</button>
+          </form>
+        </details>
+        <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new sign-in email was sent.",true)}>Resend email</button>
+      </>}
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.").then(ok=>{if(ok&&modal.place)show("send",modal.place);});}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
