@@ -2,7 +2,7 @@ import {createHmac} from "node:crypto";
 import {NextResponse} from "next/server";
 import {database} from "../../../lib/database";
 
-const writeActions = new Set(["profile","place","queue","closure","list","delete_list"]);
+const writeActions = new Set(["profile","place","edit_place","queue","closure","list","delete_list"]);
 const reply = (body,status=200,headers={}) => NextResponse.json(body,{status,headers:{"Cache-Control":"no-store",...headers}});
 
 export async function GET(_request,{params}) {
@@ -11,7 +11,7 @@ export async function GET(_request,{params}) {
   const db = await database();
   const {data:{user}} = await db.auth.getUser();
   const [places,reports,profile,lists] = await Promise.all([
-    db.from("makan_places").select("id,name,address,lat,lng,venue,tags,peak,note").order("name").limit(500),
+    db.from("makan_places").select("id,name,address,lat,lng,venue,tags,peak,note,revision").order("name").limit(500),
     db.from("makan_reports").select("place_id,kind,detail,expires_at").order("created_at",{ascending:false}).limit(1000),
     user && db.from("makan_profiles").select("handle").eq("uid",user.id).maybeSingle(),
     user && db.from("makan_lists").select("slug,title,stops,is_public").eq("owner",user.id).order("created_at",{ascending:false}).limit(100)
@@ -58,12 +58,17 @@ export async function POST(request,{params}) {
   if (!writeActions.has(action)) return reply({error:"Unknown action."},404);
   const {data:{user}} = await db.auth.getUser();
   if (!user) return reply({error:"Sign in first."},401);
-  const result = await db.rpc("makan_write",{action,data});
+  const result = action==="edit_place"
+    ? await db.rpc("makan_edit_place",{data})
+    : await db.rpc("makan_write",{action,data});
   if (!result.error) return reply(result.data);
   if (result.error.code === "PT429") {
     const retry = 3600-Math.floor(Date.now()/1000)%3600;
     return reply({error:"Hourly limit reached. Try again in "+Math.ceil(retry/60)+" minutes."},429,{"Retry-After":String(retry)});
   }
   if (result.error.code === "23505") return reply({error:"That handle is already taken."},409);
+  if (result.error.code === "PT404" || result.error.code === "PT409") {
+    return reply({error:result.error.message},Number(result.error.code.slice(2)));
+  }
   return reply({error:result.error.code==="P0001" ? result.error.message : "Check the details and try again."},400);
 }

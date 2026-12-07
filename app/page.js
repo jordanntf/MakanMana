@@ -61,10 +61,12 @@ export default function Home() {
     return ()=>window.removeEventListener("keydown",close);
   },[modal]);
   function show(type,place) {
-    setError("");setNotice("");setPlaceTags([]);
-    if (type==="place") {
+    setError("");setNotice("");setPlaceTags(type==="edit_place" ? place.tags : []);
+    if (type==="place"||type==="edit_place") {
       setMapsLink("");
-      setSpotFields({name:"",address:""});
+      setSpotFields(type==="edit_place" ? {
+        name:place.name,address:place.address,lat:place.lat??undefined,lng:place.lng??undefined
+      } : {name:"",address:""});
       setImportMessage("");
     }
     setModal({type,place});
@@ -75,7 +77,10 @@ export default function Home() {
     try {
       const response=await fetch("/api/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
       const result=await response.json();
-      if (!response.ok) throw Error(result.error);
+      if (!response.ok) {
+        if (action==="edit_place"&&response.status===409) await refresh();
+        throw Error(result.error);
+      }
       if (action==="google") { location.assign(result.url); return true; }
       setModal(null);
       setNotice(success);
@@ -141,7 +146,7 @@ export default function Home() {
           {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
           {p.peak&&<p className="muted">Usually busy · {p.peak}</p>}
-          <div className="card-actions"><button className="button" onClick={()=>addStop(p)}>＋ Trail</button><a className="button" href={directions([p])} target="_blank" rel="noreferrer">Directions ↗</a></div>
+          <div className="card-actions"><button className="button" onClick={()=>addStop(p)}>＋ Trail</button><a className="button" href={directions([p])} target="_blank" rel="noreferrer">Directions ↗</a><button className="button" onClick={()=>requireUser("edit_place",p)}>Edit</button></div>
         </article>)}</div>
       </>}
       {tab==="My trails"&&<section className="secondary"><h1>My trails</h1>
@@ -161,24 +166,27 @@ export default function Home() {
     {notice&&<div className="notice toast" role="status">{notice}<button className="text-button" aria-label="Dismiss" onClick={()=>setNotice("")}>×</button></div>}
     {modal&&<div className="overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null);}}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <button className="text-button close" aria-label="Close" onClick={()=>setModal(null)}>×</button>
-      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
+      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",edit_place:"Edit food spot",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
       {error&&<p className="notice" role="alert">{error}</p>}
       {modal.type==="signin"&&<button className="button primary" disabled={busy} onClick={()=>write("google",{},"")}>Continue with Google</button>}
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.");}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
-      {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
+      {(modal.type==="place"||modal.type==="edit_place")&&<form onSubmit={submit(
+        modal.type,modal.type==="place"?"Food spot added.":"Food spot updated.",
+        {tags:placeTags,place:modal.place?.id,revision:modal.place?.revision}
+      )}>
         <label>Google Maps link (optional)<input type="url" value={mapsLink} onChange={e=>setMapsLink(e.target.value)} placeholder="Paste a place or share link" maxLength={2048}/></label>
         <button className="button" type="button" disabled={busy||!mapsLink.trim()} onClick={importSpot}>Fill from Google Maps</button>
         {importMessage&&<p role="status" className="muted">{importMessage}</p>}
         <label>Name<input name="name" value={spotFields.name} onChange={e=>setSpotFields({...spotFields,name:e.target.value,lat:undefined,lng:undefined})} required minLength={2} maxLength={100} autoFocus/></label>
-        <label>Address or landmark<input name="address" value={spotFields.address} onChange={e=>setSpotFields({...spotFields,address:e.target.value})} required minLength={3} maxLength={240}/></label>
+        <label>Address or landmark<input name="address" value={spotFields.address} onChange={e=>setSpotFields({...spotFields,address:e.target.value,...(modal.type==="edit_place"&&{lat:undefined,lng:undefined})})} required minLength={3} maxLength={240}/></label>
         {spotFields.lat!==undefined&&<><input type="hidden" name="lat" value={spotFields.lat}/><input type="hidden" name="lng" value={spotFields.lng}/></>}
         <div className="tags">{diets.map(tag=><button type="button" key={tag} className="chip" aria-pressed={placeTags.includes(tag)} onClick={()=>setPlaceTags(placeTags.includes(tag)?placeTags.filter(x=>x!==tag):[...placeTags,tag])}>{tag}</button>)}</div>
-        <label>Typical peak hours<input name="peak" placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
+        <label>Typical peak hours<input name="peak" defaultValue={modal.place?.peak??""} placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
         <fieldset className="place-others"><legend>Others</legend>
-          <label>Note<textarea name="note" rows={3} maxLength={280}/></label>
+          <label>Note<textarea name="note" rows={3} maxLength={280} defaultValue={modal.place?.note??""}/></label>
         </fieldset>
-        <button className="button primary" disabled={busy}>Add food spot</button>
+        <button className="button primary" disabled={busy}>{modal.type==="place"?"Add food spot":"Save changes"}</button>
       </form>}
       {modal.type==="queue"&&<div className="row">{waits.map(w=><button className="button" key={w} disabled={busy} onClick={()=>write("queue",{place:modal.place.id,detail:w},"Queue update posted for 75 minutes.")}>{w}</button>)}</div>}
       {modal.type==="closure"&&<form onSubmit={submit("closure","Closure report posted.",{place:modal.place.id})}><label>Reason<input name="detail" required maxLength={180} autoFocus/></label><label>Expires in (hours)<input name="hours" type="number" min={1} max={168} defaultValue={4} required/></label><button className="button primary" disabled={busy}>Post closure report</button></form>}
