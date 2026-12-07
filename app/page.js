@@ -183,17 +183,12 @@ export default function Home() {
       {error&&<p className="notice" role="alert">{error}</p>}
       {modal.type==="signin"&&<form onSubmit={e=>{e.preventDefault();const values=fields(e);setEmail(values.email);write("request",values,"",true).then(ok=>{if(ok)setModal({type:"code"});});}}>
         <label>Email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" autoFocus required maxLength={254}/></label><button className="button primary" disabled={busy}>Send sign-in email</button></form>}
-      {modal.type==="code"&&<>
-        <p>Open the newest sign-in email sent to <strong>{email}</strong> and click its link in this browser. If it opens a new tab, this tab will sign in too.</p>
-        <details>
-          <summary>My email has a code</summary>
-          <form onSubmit={submit("verify","You’re signed in.",{email})}>
-            <label>One-time code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
-            <button className="button primary" disabled={busy}>Verify code</button>
-          </form>
-        </details>
-        <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new sign-in email was sent.",true)}>Resend email</button>
-      </>}
+      {modal.type==="code"&&<form onSubmit={submit("verify","You’re signed in.",{email})}>
+        <p>Enter the six-digit code from the newest email sent to <strong>{email}</strong>.</p>
+        <label>Sign-in code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoFocus/></label>
+        <button className="button primary" disabled={busy}>Verify code</button>
+        <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new code was sent.",true)}>Resend code</button>
+      </form>}
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.").then(ok=>{if(ok&&modal.place)show("send",modal.place);});}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
