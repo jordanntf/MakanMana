@@ -1,5 +1,4 @@
 import "./style.css";
-import "leaflet/dist/leaflet.css";
 
 export const metadata = {
   title: "MakanMana | Find your next makan stop",

@@ -1,45 +1,10 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import {diets,venues,waits,directions,stopsLimit} from "../lib/catalog.mjs";
 
 const empty = {places:[],reports:[],lists:[],inbox:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
 const title = (value) => value.split(" / ")[0];
-
-function PlaceMap({places,onPick}) {
-  const container = useRef(null);
-  const map = useRef(null);
-  const [ready,setReady] = useState(false);
-  const [error,setError] = useState(false);
-  useEffect(()=>{
-    let live=true;
-    import("leaflet").then(({default:L})=>{
-      if (!live) return;
-      const instance=L.map(container.current).setView([3.139,101.6869],11);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
-        maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      }).addTo(instance).on("tileerror",()=>{if(live)setError(true);});
-      map.current={L,instance,layer:L.layerGroup().addTo(instance)};
-      setReady(true);
-    }).catch(()=>{if(live)setError(true);});
-    return ()=>{live=false;map.current?.instance.remove();map.current=null;};
-  },[]);
-  useEffect(()=>{
-    if (!ready||!map.current) return;
-    const {L,instance,layer}=map.current;
-    layer.clearLayers();
-    const pinned = places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
-    for (const p of pinned) {
-      const colour=p.closure?"#a84a2a":"#97702a";
-      const marker=L.circleMarker([p.lat,p.lng],{radius:9,color:"#fff",weight:2,fillColor:colour,fillOpacity:1}).addTo(layer);
-      const label=document.createElement("span");
-      label.textContent=p.name;
-      marker.bindTooltip(label).on("click",()=>onPick(p));
-    }
-    if (pinned.length) instance.fitBounds(L.latLngBounds(pinned.map(p=>[p.lat,p.lng])).pad(0.2),{maxZoom:15});
-  },[places,onPick,ready]);
-  return <><div className="map" ref={container} aria-label="Food spot map"/>{places.some(p=>p.lat==null)&&<p className="muted">Spots without a map pin are available in the list below.</p>}{error&&<p className="muted">Some map tiles are unavailable. The venue list is still available.</p>}</>;
-}
 
 export default function Home() {
   const [data,setData]=useState(empty);
@@ -47,7 +12,6 @@ export default function Home() {
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState([]);
   const [venue,setVenue]=useState("");
-  const [map,setMap]=useState(false);
   const [modal,setModal]=useState(null);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -143,8 +107,7 @@ export default function Home() {
           {diets.map(d=><button key={d} className="chip" aria-pressed={filter.includes(d)} onClick={()=>setFilter(filter.includes(d)?filter.filter(x=>x!==d):[...filter,d])}>{d}</button>)}
           <select aria-label="Venue type" value={venue} onChange={e=>setVenue(e.target.value)}><option value="">All venue types</option>{venues.map(v=><option key={v}>{v}</option>)}</select>
         </div>
-        <div className="results"><span>{loading?"Loading food spots…":shown.length+" food "+(shown.length===1?"spot":"spots")}</span><button className="button" aria-pressed={map} onClick={()=>setMap(!map)}>{map?"Hide map":"Show map"}</button></div>
-        {map&&<PlaceMap places={shown} onPick={p=>show("details",p)}/>}
+        <div className="results"><span>{loading?"Loading food spots…":shown.length+" food "+(shown.length===1?"spot":"spots")}</span></div>
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
         {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try a broader search or clear the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
         <div className="cards">{shown.map(p=><article className="card" key={p.id}>

@@ -1,6 +1,6 @@
 # MakanMana
 
-A Malaysian food discovery PWA built with Next.js and Supabase. The discovery map uses Leaflet and OpenStreetMap. Navigation opens an ordered Google Maps directions URL.
+A Malaysian food discovery PWA built with Next.js and Supabase. Navigation opens an ordered Google Maps directions URL.
 
 ## Run locally
 
