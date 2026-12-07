@@ -1,22 +1,25 @@
 # MakanMana
 
-A Malaysian food discovery PWA built with Next.js and Supabase. Navigation opens an ordered Google Maps directions URL.
+**Eat · Discover · Share**
 
-## Run locally
+MakanMana is a Malaysian food discovery web app for finding a place to eat, checking whether it fits your dietary needs, and sharing a food trail with friends.
 
-1. Install packages with `npm ci`.
-2. Copy `.env.example` to `.env.local` and set the Supabase URL and publishable key.
-3. Apply the Supabase migration. Generate a strong random value for `RATE_LIMIT_SECRET` and store only its SHA-256 hex digest in `private.settings` under `rate_secret`.
-4. Run `npm run dev`.
+[**Open MakanMana**](https://makanmana-nine.vercel.app)
 
-## Google sign-in
+## Why MakanMana?
 
-Create a Google OAuth web client with the app origin and the Supabase provider's callback URI. Enter the client ID and secret in Supabase Auth, enable the Google provider, and allow the app's `/auth/callback` URL in Supabase Auth URL Configuration.
+Friends visiting Ipoh kept asking which spots to try. At university, the same question came up at every meal. “Makan where?” usually got “Anywhere also can la.”
 
-## Rate limits
+MakanMana brings the food spots, dietary tags, and must-order dishes behind those recommendations into one place.
 
-The Google sign-in endpoint allows 16 requests per IP in each 15-minute window using atomic database counters. Authenticated writes go through a database RPC, which enforces hourly limits per account and action. Schedule periodic deletion of old rows from `private.rate_buckets` before sustained production traffic.
+## What you can do
 
-## Routing
+- **Find food that fits.** Browse kopitiams, hawker stalls, and restaurants. Filter by tags such as JAKIM Certified, Muslim-Owned, Beef-Free, Vegetarian, or Vegan. Dietary tags are community-submitted, so confirm with the venue when it matters.
+- **See what to order.** Read notes on food spot cards for dish recommendations. Spots can also show opening hours, typical peak times, and recent queue reports.
+- **Add or update a spot.** Sign in with Google to contribute. Paste a Google Maps place link to fill available details, then review and edit them before saving.
+- **Build a food trail.** Pick up to four stops, set the visit order, and add a dish or note to each stop. Open the ordered route in Google Maps for navigation.
+- **Share one link.** Make a trail public and copy its link from **My trails**. Friends can open it in their browser to see the stops and notes.
 
-A trail can contain up to four stops. The app uses the first three as intermediate waypoints and the final stop as the destination. This fits the limit for Google Maps links opened in mobile browsers.
+## Built with
+
+Next.js, Supabase, and Vercel. Google handles sign-in and external navigation. OpenStreetMap data helps fill available addresses and opening hours.
