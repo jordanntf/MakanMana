@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {diets,venues,waits,directions,stopsLimit} from "../lib/catalog.mjs";
+import {diets,venues,waits,directions,stopsLimit,emailCodePattern} from "../lib/catalog.mjs";
 
 const empty = {places:[],reports:[],lists:[],inbox:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
@@ -184,8 +184,8 @@ export default function Home() {
       {modal.type==="signin"&&<form onSubmit={e=>{e.preventDefault();const values=fields(e);setEmail(values.email);write("request",values,"",true).then(ok=>{if(ok)setModal({type:"code"});});}}>
         <label>Email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" autoFocus required maxLength={254}/></label><button className="button primary" disabled={busy}>Send sign-in email</button></form>}
       {modal.type==="code"&&<form onSubmit={submit("verify","You’re signed in.",{email})}>
-        <p>Enter the six-digit code from the newest email sent to <strong>{email}</strong>.</p>
-        <label>Sign-in code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoFocus/></label>
+        <p>Enter the code from the newest email sent to <strong>{email}</strong>.</p>
+        <label>Sign-in code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern={emailCodePattern} maxLength={8} required autoFocus/></label>
         <button className="button primary" disabled={busy}>Verify code</button>
         <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new code was sent.",true)}>Resend code</button>
       </form>}

@@ -1,8 +1,10 @@
 import {createHmac} from "node:crypto";
 import {NextResponse} from "next/server";
 import {database} from "../../../lib/database";
+import {emailCodePattern} from "../../../lib/catalog.mjs";
 
 const writeActions = new Set(["profile","place","queue","closure","send","list","delete_list"]);
+const emailCode = new RegExp("^"+emailCodePattern+"$");
 const reply = (body,status=200,headers={}) => NextResponse.json(body,{status,headers:{"Cache-Control":"no-store",...headers}});
 
 export async function GET(_request,{params}) {
@@ -38,7 +40,7 @@ export async function POST(request,{params}) {
     const email = String(data.email ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return reply({error:"Enter a valid email address."},400);
     const otp = String(data.code ?? "");
-    if (action === "verify" && !/^\d{6}$/.test(otp)) return reply({error:"Enter the six-digit code."},400);
+    if (action === "verify" && !emailCode.test(otp)) return reply({error:"Enter the 6- or 8-digit code from your email."},400);
     const secret = process.env.RATE_LIMIT_SECRET;
     if (!secret) return reply({error:"Sign-in is temporarily unavailable."},503);
     const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "local";
