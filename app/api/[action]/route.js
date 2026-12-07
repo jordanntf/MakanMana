@@ -1,10 +1,8 @@
 import {createHmac} from "node:crypto";
 import {NextResponse} from "next/server";
 import {database} from "../../../lib/database";
-import {emailCodePattern} from "../../../lib/catalog.mjs";
 
 const writeActions = new Set(["profile","place","queue","closure","send","list","delete_list"]);
-const emailCode = new RegExp("^"+emailCodePattern+"$");
 const reply = (body,status=200,headers={}) => NextResponse.json(body,{status,headers:{"Cache-Control":"no-store",...headers}});
 
 export async function GET(_request,{params}) {
@@ -36,31 +34,23 @@ export async function POST(request,{params}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return reply({error:"Invalid request."},400);
 
   const db = await database();
-  if (action === "request" || action === "verify") {
-    const email = String(data.email ?? "").trim().toLowerCase();
-    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return reply({error:"Enter a valid email address."},400);
-    const otp = String(data.code ?? "");
-    if (action === "verify" && !emailCode.test(otp)) return reply({error:"Enter the 6- or 8-digit code from your email."},400);
+  if (action === "google") {
     const secret = process.env.RATE_LIMIT_SECRET;
     if (!secret) return reply({error:"Sign-in is temporarily unavailable."},503);
     const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "local";
-    for (const [type,value] of [["ip",ip],["email",email]]) {
-      const identity = createHmac("sha256",secret).update(value).digest("hex");
-      const attempt = await db.rpc("makan_auth_rate",{secret,scope:action+"_"+type,identity});
-      if (attempt.error) return reply({error:"Sign-in is temporarily unavailable."},503);
-      if (!attempt.data) {
-        const retry = 900-Math.floor(Date.now()/1000)%900;
-        return reply({error:"Too many attempts. Try again in "+Math.ceil(retry/60)+" minutes."},429,{"Retry-After":String(retry)});
-      }
+    const identity = createHmac("sha256",secret).update(ip).digest("hex");
+    const attempt = await db.rpc("makan_auth_rate",{secret,scope:"request_ip",identity});
+    if (attempt.error) return reply({error:"Sign-in is temporarily unavailable."},503);
+    if (!attempt.data) {
+      const retry = 900-Math.floor(Date.now()/1000)%900;
+      return reply({error:"Too many attempts. Try again in "+Math.ceil(retry/60)+" minutes."},429,{"Retry-After":String(retry)});
     }
-    const result = action === "request"
-      ? await db.auth.signInWithOtp({email,options:{emailRedirectTo:origin+"/auth/callback"}})
-      : await db.auth.verifyOtp({email,token:otp,type:"email"});
-    if (result.error) {
-      if (result.error.status === 429) return reply({error:"Too many attempts. Please wait a minute and try again."},429,{"Retry-After":"60"});
-      return reply({error:action==="request"?"Unable to send sign-in email. Contact MakanMana if this persists.":"This code is invalid or has expired."},400);
-    }
-    return reply({ok:true});
+    const {data,error} = await db.auth.signInWithOAuth({
+      provider:"google",
+      options:{redirectTo:origin+"/auth/callback",skipBrowserRedirect:true}
+    });
+    if (error || !data.url) return reply({error:"Google sign-in is temporarily unavailable."},503);
+    return reply({url:data.url});
   }
   if (action === "logout") {
     await db.auth.signOut();

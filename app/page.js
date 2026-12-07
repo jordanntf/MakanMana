@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {diets,venues,waits,directions,stopsLimit,emailCodePattern} from "../lib/catalog.mjs";
+import {diets,venues,waits,directions,stopsLimit} from "../lib/catalog.mjs";
 
 const empty = {places:[],reports:[],lists:[],inbox:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
@@ -53,7 +53,6 @@ export default function Home() {
   const [loadError,setLoadError]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [email,setEmail]=useState("");
   const [draft,setDraft]=useState([]);
   const [placeTags,setPlaceTags]=useState([]);
   const [coords,setCoords]=useState(null);
@@ -64,7 +63,7 @@ export default function Home() {
       if (!response.ok) throw Error(payload.error);
       setData(payload);
       if (payload.user) {
-        setModal(current=>["signin","code"].includes(current?.type) ? null : current);
+        setModal(current=>current?.type==="signin" ? null : current);
       }
       setLoadError("");
     } catch(e) { setLoadError(e.message||"Unable to load MakanMana."); }
@@ -74,7 +73,7 @@ export default function Home() {
     refresh();
     const url = new URL(location.href);
     const auth = url.searchParams.get("auth");
-    if (auth === "error") setNotice("Sign-in link expired or was opened in a different browser. Request a new email.");
+    if (auth === "error") setNotice("Google sign-in could not be completed. Please try again.");
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("makanmana-auth");
     if (channel) channel.onmessage = () => refresh();
     if (auth === "complete") channel?.postMessage("signed-in");
@@ -98,15 +97,16 @@ export default function Home() {
   },[modal]);
   function show(type,place) {setError("");setNotice("");setCoords(null);setPlaceTags([]);setModal({type,place});}
   function requireUser(type,place){show(data.user?type:"signin",place);}
-  async function write(action,values,success,keepOpen=false){
+  async function write(action,values,success){
     setBusy(true);setError("");
     try {
       const response=await fetch("/api/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
       const result=await response.json();
       if (!response.ok) throw Error(result.error);
-      if (!keepOpen) setModal(null);
+      if (action==="google") { location.assign(result.url); return true; }
+      setModal(null);
       setNotice(success);
-      if(action!=="request") await refresh();
+      await refresh();
       return true;
     } catch(e){ setError(e.message||"Something went wrong. Please try again.");return false; }
     finally {setBusy(false);}
@@ -179,16 +179,9 @@ export default function Home() {
     {notice&&<div className="notice toast" role="status">{notice}<button className="text-button" aria-label="Dismiss" onClick={()=>setNotice("")}>×</button></div>}
     {modal&&<div className="overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null);}}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <button className="text-button close" aria-label="Close" onClick={()=>setModal(null)}>×</button>
-      <h2 id="dialog-title">{{signin:"Sign in",code:"Check your email",profile:"Your account",place:"Add a food spot",send:"Send a recommendation",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
+      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",send:"Send a recommendation",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
       {error&&<p className="notice" role="alert">{error}</p>}
-      {modal.type==="signin"&&<form onSubmit={e=>{e.preventDefault();const values=fields(e);setEmail(values.email);write("request",values,"",true).then(ok=>{if(ok)setModal({type:"code"});});}}>
-        <label>Email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" autoFocus required maxLength={254}/></label><button className="button primary" disabled={busy}>Send sign-in email</button></form>}
-      {modal.type==="code"&&<form onSubmit={submit("verify","You’re signed in.",{email})}>
-        <p>Enter the code from the newest email sent to <strong>{email}</strong>.</p>
-        <label>Sign-in code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern={emailCodePattern} maxLength={8} required autoFocus/></label>
-        <button className="button primary" disabled={busy}>Verify code</button>
-        <button type="button" className="button" disabled={busy} onClick={()=>write("request",{email},"A new code was sent.",true)}>Resend code</button>
-      </form>}
+      {modal.type==="signin"&&<button className="button primary" disabled={busy} onClick={()=>write("google",{},"")}>Continue with Google</button>}
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.").then(ok=>{if(ok&&modal.place)show("send",modal.place);});}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>

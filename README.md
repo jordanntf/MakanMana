@@ -9,13 +9,13 @@ A Malaysian food discovery PWA built with Next.js and Supabase. The discovery ma
 3. Apply the Supabase migration. Generate a strong random value for `RATE_LIMIT_SECRET` and store only its SHA-256 hex digest in `private.settings` under `rate_secret`.
 4. Run `npm run dev`.
 
-## Email sign-in
+## Google sign-in
 
-In Supabase Auth URL Configuration, set the Site URL to the production origin and allow its `/auth/callback` URL. For email codes, set both the Confirm signup and Magic Link templates to include `{{ .Token }}`. Configure custom SMTP before accepting public sign-ups.
+Create a Google OAuth web client with the app origin and the Supabase provider's callback URI. Enter the client ID and secret in Supabase Auth, enable the Google provider, and allow the app's `/auth/callback` URL in Supabase Auth URL Configuration.
 
 ## Rate limits
 
-The request and verification endpoints enforce separate fixed windows per IP and email using atomic database counters. Supabase Auth also enforces its own endpoint limits. Authenticated writes go through a database RPC, which enforces hourly limits per account and action. Schedule periodic deletion of old rows from `private.rate_buckets` before sustained production traffic.
+The Google sign-in endpoint allows 16 requests per IP in each 15-minute window using atomic database counters. Authenticated writes go through a database RPC, which enforces hourly limits per account and action. Schedule periodic deletion of old rows from `private.rate_buckets` before sustained production traffic.
 
 ## Routing
 
