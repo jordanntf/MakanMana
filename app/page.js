@@ -28,16 +28,17 @@ function PlaceMap({places,onPick}) {
     if (!ready||!map.current) return;
     const {L,instance,layer}=map.current;
     layer.clearLayers();
-    for (const p of places) {
+    const pinned = places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+    for (const p of pinned) {
       const colour=p.closure?"#a84a2a":"#97702a";
       const marker=L.circleMarker([p.lat,p.lng],{radius:9,color:"#fff",weight:2,fillColor:colour,fillOpacity:1}).addTo(layer);
       const label=document.createElement("span");
       label.textContent=p.name;
       marker.bindTooltip(label).on("click",()=>onPick(p));
     }
-    if (places.length) instance.fitBounds(L.latLngBounds(places.map(p=>[p.lat,p.lng])).pad(0.2),{maxZoom:15});
+    if (pinned.length) instance.fitBounds(L.latLngBounds(pinned.map(p=>[p.lat,p.lng])).pad(0.2),{maxZoom:15});
   },[places,onPick,ready]);
-  return <><div className="map" ref={container} aria-label="Food spot map"/>{error&&<p className="muted">Some map tiles are unavailable. The venue list is still available.</p>}</>;
+  return <><div className="map" ref={container} aria-label="Food spot map"/>{places.some(p=>p.lat==null)&&<p className="muted">Spots without a map pin are available in the list below.</p>}{error&&<p className="muted">Some map tiles are unavailable. The venue list is still available.</p>}</>;
 }
 
 export default function Home() {
@@ -55,7 +56,6 @@ export default function Home() {
   const [busy,setBusy]=useState(false);
   const [draft,setDraft]=useState([]);
   const [placeTags,setPlaceTags]=useState([]);
-  const [coords,setCoords]=useState(null);
   async function refresh() {
     try {
       const response=await fetch("/api/view",{cache:"no-store"});
@@ -95,7 +95,7 @@ export default function Home() {
     window.addEventListener("keydown",close);
     return ()=>window.removeEventListener("keydown",close);
   },[modal]);
-  function show(type,place) {setError("");setNotice("");setCoords(null);setPlaceTags([]);setModal({type,place});}
+  function show(type,place) {setError("");setNotice("");setPlaceTags([]);setModal({type,place});}
   function requireUser(type,place){show(data.user?type:"signin",place);}
   async function write(action,values,success){
     setBusy(true);setError("");
@@ -148,7 +148,7 @@ export default function Home() {
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
         {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try a broader search or clear the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
         <div className="cards">{shown.map(p=><article className="card" key={p.id}>
-          <div className="card-head"><span>{title(p.venue)}</span><span className={p.closure?"status closure":"status"}>{p.closure?"Closure reported":"Hours unverified"}</span></div>
+          <div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}<span className={p.closure?"status closure":"status"}>{p.closure?"Closure reported":"Hours unverified"}</span></div>
           <h3><button className="text-button" onClick={()=>show("details",p)}>{p.name}</button></h3><p>{p.address}</p>
           {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
@@ -187,11 +187,11 @@ export default function Home() {
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
         <label>Name<input name="name" required minLength={2} maxLength={100} autoFocus/></label>
         <label>Address or landmark<input name="address" required minLength={3} maxLength={240}/></label>
-        <label>Venue type<select name="venue" required>{venues.map(v=><option key={v}>{v}</option>)}</select></label>
-        <div className="coordinates"><label>Latitude<input name="lat" type="number" step="any" min={-90} max={90} required key={"lat"+coords?.lat} defaultValue={coords?.lat}/></label><label>Longitude<input name="lng" type="number" step="any" min={-180} max={180} required key={"lng"+coords?.lng} defaultValue={coords?.lng}/></label></div>
-        <button className="button" type="button" onClick={()=>navigator.geolocation?.getCurrentPosition(({coords})=>setCoords({lat:coords.latitude,lng:coords.longitude}),()=>setError("Location unavailable. Enter the coordinates instead."))}>Use my location</button>
         <div className="tags">{diets.map(tag=><button type="button" key={tag} className="chip" aria-pressed={placeTags.includes(tag)} onClick={()=>setPlaceTags(placeTags.includes(tag)?placeTags.filter(x=>x!==tag):[...placeTags,tag])}>{tag}</button>)}</div>
         <label>Typical peak hours<input name="peak" placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
+        <fieldset className="place-others"><legend>Others</legend>
+          <label>Note<textarea name="note" rows={3} maxLength={280}/></label>
+        </fieldset>
         <button className="button primary" disabled={busy}>Add food spot</button>
       </form>}
       {modal.type==="send"&&<form onSubmit={submit("send","Recommendation sent.",{place:modal.place.id})}><p>{modal.place.name}</p><label>Friend’s handle<input name="handle" required maxLength={25} placeholder="@farah" autoFocus/></label><label>Note<textarea name="note" maxLength={280} placeholder="What should they order?"/></label><button className="button primary" disabled={busy}>Send recommendation</button></form>}
@@ -199,6 +199,7 @@ export default function Home() {
       {modal.type==="closure"&&<form onSubmit={submit("closure","Closure report posted.",{place:modal.place.id})}><label>Reason<input name="detail" required maxLength={180} autoFocus/></label><label>Expires in (hours)<input name="hours" type="number" min={1} max={168} defaultValue={4} required/></label><button className="button primary" disabled={busy}>Post closure report</button></form>}
       {modal.type==="delete_list"&&<><p>{modal.place.title}</p><button className="button primary" disabled={busy} onClick={()=>write("delete_list",{slug:modal.place.slug},"Trail deleted.")}>Delete trail</button></>}
       {modal.type==="details"&&<><p>{modal.place.address}</p>
+        {modal.place.note&&<p className="place-note">{modal.place.note}</p>}
         {modal.place.closure&&<p className="notice">Community closure report · {modal.place.closure.detail}</p>}
         {modal.place.queue&&<p>Reported wait · {modal.place.queue.detail}</p>}
         {modal.place.peak&&<p>Usually busy · {modal.place.peak}</p>}
