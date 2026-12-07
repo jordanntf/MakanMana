@@ -159,14 +159,14 @@ export default function Home() {
             <div className="row"><button className="button primary" disabled={busy}>Save trail</button><a className="button" href={trailLink(draft)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></div>
           </form>}
         </div>
-        {data.lists?.map(l=><article className="card" key={l.slug}><h3>{l.title}</h3><p>{l.stops.map(s=>byId[s.place]?.name).filter(Boolean).join(" → ")}</p><div className="row"><a className="button" href={trailLink(l.stops)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>{l.is_public&&<a className="button" href={"/list/"+l.slug}>Share page</a>}<button className="button" onClick={()=>show("delete_list",l)}>Delete</button></div></article>)}
+        {data.lists?.map(l=><article className="card" key={l.slug}><h3>{l.title}</h3><p>{l.stops.map(s=>byId[s.place]?.name).filter(Boolean).join(" → ")}</p><div className="row"><a className="button" href={trailLink(l.stops)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>{l.is_public&&<button className="button" onClick={()=>show("share_list",{url:new URL("/list/"+l.slug,location.origin).href})}>Share page</button>}<button className="button" onClick={()=>show("delete_list",l)}>Delete</button></div></article>)}
       </section>}
       {error&&!modal&&<p className="notice" role="alert">{error}</p>}
     </main>
     {notice&&<div className="notice toast" role="status">{notice}<button className="text-button" aria-label="Dismiss" onClick={()=>setNotice("")}>×</button></div>}
     {modal&&<div className="overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null);}}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <button className="text-button close" aria-label="Close" onClick={()=>setModal(null)}>×</button>
-      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",edit_place:"Edit food spot",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
+      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",edit_place:"Edit food spot",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,share_list:"Share trail",delete_list:"Delete this trail?"}[modal.type]}</h2>
       {error&&<p className="notice" role="alert">{error}</p>}
       {modal.type==="signin"&&<button className="button primary" disabled={busy} onClick={()=>write("google",{},"")}>Continue with Google</button>}
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.");}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
@@ -190,6 +190,19 @@ export default function Home() {
       </form>}
       {modal.type==="queue"&&<div className="row">{waits.map(w=><button className="button" key={w} disabled={busy} onClick={()=>write("queue",{place:modal.place.id,detail:w},"Queue update posted for 75 minutes.")}>{w}</button>)}</div>}
       {modal.type==="closure"&&<form onSubmit={submit("closure","Closure report posted.",{place:modal.place.id})}><label>Reason<input name="detail" required maxLength={180} autoFocus/></label><label>Expires in (hours)<input name="hours" type="number" min={1} max={168} defaultValue={4} required/></label><button className="button primary" disabled={busy}>Post closure report</button></form>}
+      {modal.type==="share_list"&&<form onSubmit={async event=>{
+        event.preventDefault();
+        setError("");
+        try {
+          await navigator.clipboard.writeText(modal.place.url);
+          setNotice("Trail link copied.");
+        } catch {
+          setError("Select the link to copy it manually.");
+        }
+      }}>
+        <label>Public trail link<input value={modal.place.url} readOnly autoFocus onFocus={event=>event.currentTarget.select()}/></label>
+        <button className="button primary">Copy link</button>
+      </form>}
       {modal.type==="delete_list"&&<><p>{modal.place.title}</p><button className="button primary" disabled={busy} onClick={()=>write("delete_list",{slug:modal.place.slug},"Trail deleted.")}>Delete trail</button></>}
       {modal.type==="details"&&<><p>{modal.place.address}</p>
         {modal.place.note&&<p className="place-note">{modal.place.note}</p>}
