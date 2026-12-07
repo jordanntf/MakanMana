@@ -20,6 +20,20 @@ MakanMana brings the food spots, dietary tags, and must-order dishes behind thos
 - **Build a food trail.** Pick up to four stops, set the visit order, and add a dish or note to each stop. Open the ordered route in Google Maps for navigation.
 - **Share one link.** Make a trail public and copy its link from **My trails**. Friends can open it in their browser to see the stops and notes.
 
+## Real user proof
+
+### Food spots on Explore
+
+Saved spots in Ipoh and Petaling Jaya show dietary tags and notes on what to order.
+
+![MakanMana Explore page showing 188 Food Court, Piccadily, and Wong Kee Beancurd](docs/screenshots/explore-food-spots.png)
+
+### Editing an Ipoh food trail
+
+The trail editor shows two stops in visit order, with controls to add more spots, leave dish notes, and share the trail by link.
+
+![MakanMana trail editor showing 188 Food Court and Wong Kee Beancurd as stops in an Ipoh trail](docs/screenshots/edit-ipoh-food-trail.png)
+
 ## Built with
 
 Next.js, Supabase, and Vercel. Google handles sign-in and external navigation. OpenStreetMap data helps fill available addresses and opening hours.
