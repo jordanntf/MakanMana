@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {diets,venues,waits,directions,stopsLimit} from "../lib/catalog.mjs";
+import {diets,waits,directions,stopsLimit} from "../lib/catalog.mjs";
 
 const empty = {places:[],reports:[],lists:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
@@ -10,7 +10,6 @@ export default function Home() {
   const [data,setData]=useState(empty);
   const [tab,setTab]=useState("Explore");
   const [filter,setFilter]=useState([]);
-  const [venue,setVenue]=useState("");
   const [modal,setModal]=useState(null);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -78,7 +77,7 @@ export default function Home() {
     queue:data.reports.find(r=>r.place_id===p.id&&r.kind==="queue"),
     closure:data.reports.find(r=>r.place_id===p.id&&r.kind==="closure")
   }));
-  const shown=places.filter(p=>(!venue||p.venue===venue)&&filter.every(tag=>p.tags.includes(tag)));
+  const shown=places.filter(p=>filter.every(tag=>p.tags.includes(tag)));
   const byId=Object.fromEntries(places.map(p=>[p.id,p]));
   function addStop(p){
     if(draft.some(s=>s.place===p.id)){setNotice(p.name+" is already in your trail.");return;}
@@ -103,7 +102,6 @@ export default function Home() {
           <button className="button primary" onClick={()=>requireUser("place")}>＋ Add a food spot</button></div>
         <div className="filters" aria-label="Food spot filters">
           {diets.map(d=><button key={d} className="chip" aria-pressed={filter.includes(d)} onClick={()=>setFilter(filter.includes(d)?filter.filter(x=>x!==d):[...filter,d])}>{d}</button>)}
-          <select aria-label="Venue type" value={venue} onChange={e=>setVenue(e.target.value)}><option value="">All venue types</option>{venues.map(v=><option key={v}>{v}</option>)}</select>
         </div>
         <div className="results"><span>{loading?"Loading food spots…":shown.length+" food "+(shown.length===1?"spot":"spots")}</span></div>
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
