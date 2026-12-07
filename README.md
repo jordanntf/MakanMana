@@ -14,7 +14,7 @@ MakanMana brings the food spots, dietary tags, and must-order dishes behind thos
 
 ## What you can do
 
-- **Find food that fits.** Browse kopitiams, hawker stalls, and restaurants. Filter by tags such as JAKIM Certified, Muslim-Owned, Beef-Free, Vegetarian, or Vegan. Dietary tags are community-submitted, so confirm with the venue when it matters.
+- **Find food that fits.** Browse kopitiams, hawker stalls, and restaurants. Filter by Halal Certified, Beef-Free, Vegetarian, Under RM10 near Uni Campus, and other community tags. Add your own tags when creating or editing a spot. Confirm dietary information with the venue when it matters.
 - **See what to order.** Read notes on food spot cards for dish recommendations. Spots can also show opening hours, typical peak times, and recent queue reports.
 - **Add or update a spot.** Sign in with Google to contribute. Paste a Google Maps place link to fill available details, then review and edit them before saving.
 - **Build a food trail.** Pick up to four stops, set the visit order, and add a dish or note to each stop. Open the ordered route in Google Maps for navigation.

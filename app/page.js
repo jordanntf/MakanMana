@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {diets,waits,directions,stopsLimit} from "../lib/catalog.mjs";
+import {builtInTags,tagKey,waits,directions,stopsLimit} from "../lib/catalog.mjs";
 import SpotPhoto from "./spot-photo";
 
 const empty = {places:[],reports:[],lists:[]};
@@ -21,6 +21,7 @@ export default function Home() {
   const [trailEditor,setTrailEditor]=useState(null);
   const [selectedStop,setSelectedStop]=useState("");
   const [placeTags,setPlaceTags]=useState([]);
+  const [customTag,setCustomTag]=useState("");
   const [mapsLink,setMapsLink]=useState("");
   const [spotFields,setSpotFields]=useState({name:"",address:""});
   const [importMessage,setImportMessage]=useState("");
@@ -64,7 +65,7 @@ export default function Home() {
     return ()=>window.removeEventListener("keydown",close);
   },[modal]);
   function show(type,place) {
-    setError("");setNotice("");setPlaceTags(type==="edit_place" ? place.tags : []);
+    setError("");setNotice("");setCustomTag("");setPlaceTags(type==="edit_place" ? place.tags : []);
     if (type==="place"||type==="edit_place") {
       setMapsLink("");
       setSpotFields(type==="edit_place" ? {
@@ -116,7 +117,31 @@ export default function Home() {
     queue:data.reports.find(r=>r.place_id===p.id&&r.kind==="queue"),
     closure:data.reports.find(r=>r.place_id===p.id&&r.kind==="closure")
   }));
-  const shown=places.filter(p=>filter.every(tag=>p.tags.includes(tag)));
+  const availableTags=new Map(builtInTags.map(tag=>[tagKey(tag),tag]));
+  for (const place of places) {
+    for (const tag of place.tags) {
+      if (!availableTags.has(tagKey(tag))) availableTags.set(tagKey(tag),tag);
+    }
+  }
+  const shown=places.filter(p=>filter.every(key=>!availableTags.has(key)||p.tags.some(tag=>tagKey(tag)===key)));
+  const builtInKeys=new Set(builtInTags.map(tagKey));
+  const editableTags=[...builtInTags,...placeTags.filter(tag=>!builtInKeys.has(tagKey(tag)))];
+  function updatePlaceTag(tag,allowRemove) {
+    const trimmed=tag.trim().replace(/\s+/g," ");
+    if (!trimmed||trimmed.length>48) return;
+    setError("");
+    const key=tagKey(trimmed);
+    if (placeTags.some(value=>tagKey(value)===key)) {
+      if (allowRemove) setPlaceTags(placeTags.filter(value=>tagKey(value)!==key));
+      return;
+    }
+    if (placeTags.length>=20) {setError("You can add up to 20 tags per food spot.");return;}
+    setPlaceTags([...placeTags,availableTags.get(key)||trimmed]);
+  }
+  function addCustomTag() {
+    updatePlaceTag(customTag,false);
+    setCustomTag("");
+  }
   const byId=Object.fromEntries(places.map(p=>[p.id,p]));
   function addStop(p){
     if(draft.some(s=>s.place===p.id)){setNotice(p.name+" is already in your trail.");return;}
@@ -166,7 +191,7 @@ export default function Home() {
         <div className="discovery"><div><h2>Explore food spots</h2><p className="muted">Dietary tags are community-submitted. Confirm with the venue before visiting.</p></div>
           <button className="button primary" onClick={()=>requireUser("place")}>＋ Add a food spot</button></div>
         <div className="filters" aria-label="Food spot filters">
-          {diets.map(d=><button key={d} className="chip" aria-pressed={filter.includes(d)} onClick={()=>setFilter(filter.includes(d)?filter.filter(x=>x!==d):[...filter,d])}>{d}</button>)}
+          {[...availableTags].map(([key,tag])=><button key={key} className="chip" aria-pressed={filter.includes(key)} onClick={()=>setFilter(filter.includes(key)?filter.filter(value=>value!==key):[...filter,key])}>{tag}</button>)}
         </div>
         <div className="results"><span>{loading?"Loading food spots…":shown.length+" food "+(shown.length===1?"spot":"spots")}</span></div>
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
@@ -176,7 +201,7 @@ export default function Home() {
           {(p.venue||p.closure)&&<div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}{p.closure&&<span className="status closure">Closure reported</span>}</div>}
           <h3><button className="text-button" onClick={()=>show("details",p)}>{p.name}</button></h3><p>{p.address}</p>
           {p.opening_hours&&<p className="muted">Opening hours · {p.opening_hours}</p>}
-          {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
+          {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{availableTags.get(tagKey(tag))}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
           {p.peak&&<p className="muted">Usually busy · {p.peak}</p>}
           {p.note&&<p className="place-note"><strong>Note</strong> · {p.note}</p>}
@@ -240,7 +265,9 @@ export default function Home() {
         <label>Address or landmark<input name="address" value={spotFields.address} onChange={e=>setSpotFields({...spotFields,address:e.target.value,...(modal.type==="edit_place"&&{lat:undefined,lng:undefined})})} required minLength={3} maxLength={240}/></label>
         <label>Opening hours (optional)<input name="opening_hours" value={spotFields.openingHours??""} onChange={e=>setSpotFields({...spotFields,openingHours:e.target.value})} placeholder="e.g. Mon–Sat, 9 am–8 pm" maxLength={240}/></label>
         {spotFields.lat!==undefined&&<><input type="hidden" name="lat" value={spotFields.lat}/><input type="hidden" name="lng" value={spotFields.lng}/></>}
-        <div className="tags">{diets.map(tag=><button type="button" key={tag} className="chip" aria-pressed={placeTags.includes(tag)} onClick={()=>setPlaceTags(placeTags.includes(tag)?placeTags.filter(x=>x!==tag):[...placeTags,tag])}>{tag}</button>)}</div>
+        <div className="tags" aria-label="Selected food spot tags">{editableTags.map(tag=><button type="button" key={tagKey(tag)} className="chip" aria-pressed={placeTags.some(value=>tagKey(value)===tagKey(tag))} onClick={()=>updatePlaceTag(tag,true)}>{tag}</button>)}</div>
+        <label>Custom tag<input value={customTag} maxLength={48} onChange={e=>setCustomTag(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addCustomTag();}}}/></label>
+        <button type="button" className="button" disabled={!customTag.trim()} onClick={addCustomTag}>Add tag</button>
         <label>Typical peak hours<input name="peak" defaultValue={modal.place?.peak??""} placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
         <fieldset className="place-others"><legend>Others</legend>
           <label>Note<textarea name="note" rows={3} maxLength={280} defaultValue={modal.place?.note??""}/></label>
