@@ -1,6 +1,7 @@
 import {createHmac} from "node:crypto";
 import {database} from "../../../lib/database";
 import {detailsFromMapsLink,parseMapsLink} from "../../../lib/maps-link.mjs";
+import {lookupSpotAddress} from "../../../lib/spot-address.mjs";
 
 const reply = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 
@@ -16,13 +17,13 @@ export async function POST(request) {
   let link=parseMapsLink(body?.url);
   if (!link) return reply({error:"Paste a Google Maps place link or share link."},400);
 
+  const secret=process.env.RATE_LIMIT_SECRET;
+  if (!secret) return reply({error:"Link import is temporarily unavailable."},503);
+  const identity=createHmac("sha256",secret).update("maps-link:"+user.id).digest("hex");
+  const attempt=await db.rpc("makan_auth_rate",{secret,scope:"request_email",identity});
+  if (attempt.error) return reply({error:"Link import is temporarily unavailable."},503);
+  if (!attempt.data) return reply({error:"Too many link imports. Try again in a few minutes."},429);
   if (link.short) {
-    const secret=process.env.RATE_LIMIT_SECRET;
-    if (!secret) return reply({error:"Link import is temporarily unavailable."},503);
-    const identity=createHmac("sha256",secret).update("maps-link:"+user.id).digest("hex");
-    const attempt=await db.rpc("makan_auth_rate",{secret,scope:"request_email",identity});
-    if (attempt.error) return reply({error:"Link import is temporarily unavailable."},503);
-    if (!attempt.data) return reply({error:"Too many link imports. Try again in a few minutes."},429);
     const signal=AbortSignal.timeout(4500);
     try {
       for (let hop=0;link.short&&hop<3;hop++) {
@@ -42,5 +43,9 @@ export async function POST(request) {
 
   const details=detailsFromMapsLink(link.url);
   if (!details.name) return reply({error:"This link does not include a place name. Open a specific food spot in Google Maps or enter its details below."},422);
+  if (!details.address) {
+    const address=await lookupSpotAddress(details);
+    if (address) Object.assign(details,{address,addressSource:"openstreetmap"});
+  }
   return reply(details);
 }

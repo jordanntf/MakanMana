@@ -93,7 +93,9 @@ export default function Home() {
       const details=await response.json();
       if (!response.ok) throw Error(details.error);
       setSpotFields(current=>({...current,name:details.name,address:details.address||current.address,lat:details.lat,lng:details.lng}));
-      setImportMessage(details.address?"Check the imported name and address before saving.":"Name imported. Check it and add the address or landmark.");
+      setImportMessage(details.addressSource==="openstreetmap"
+        ? "Address suggested from OpenStreetMap. Check it before saving."
+        : details.address?"Check the imported name and address before saving.":"Name imported. Check it and add the address or landmark.");
     } catch (cause) {
       setError(cause.message||"Unable to read this Google Maps link.");
     } finally {
@@ -190,6 +192,6 @@ export default function Home() {
         <button className="button" onClick={()=>requireUser("queue",modal.place)}>Report queue</button><button className="button" onClick={()=>requireUser("closure",modal.place)}>Report closure</button>
         <a className="button primary" href={directions([modal.place])} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></div></>}
     </section></div>}
-    <footer><span>MakanMana</span><span>Food spots worth sharing.</span></footer>
+    <footer><span>MakanMana</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Address data © OpenStreetMap contributors</a></footer>
   </>;
 }
