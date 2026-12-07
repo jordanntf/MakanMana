@@ -18,6 +18,9 @@ export default function Home() {
   const [busy,setBusy]=useState(false);
   const [draft,setDraft]=useState([]);
   const [placeTags,setPlaceTags]=useState([]);
+  const [mapsLink,setMapsLink]=useState("");
+  const [spotFields,setSpotFields]=useState({name:"",address:""});
+  const [importMessage,setImportMessage]=useState("");
   async function refresh() {
     try {
       const response=await fetch("/api/view",{cache:"no-store"});
@@ -57,7 +60,15 @@ export default function Home() {
     window.addEventListener("keydown",close);
     return ()=>window.removeEventListener("keydown",close);
   },[modal]);
-  function show(type,place) {setError("");setNotice("");setPlaceTags([]);setModal({type,place});}
+  function show(type,place) {
+    setError("");setNotice("");setPlaceTags([]);
+    if (type==="place") {
+      setMapsLink("");
+      setSpotFields({name:"",address:""});
+      setImportMessage("");
+    }
+    setModal({type,place});
+  }
   function requireUser(type,place){show(data.user?type:"signin",place);}
   async function write(action,values,success){
     setBusy(true);setError("");
@@ -72,6 +83,22 @@ export default function Home() {
       return true;
     } catch(e){ setError(e.message||"Something went wrong. Please try again.");return false; }
     finally {setBusy(false);}
+  }
+  async function importSpot() {
+    setBusy(true);
+    setError("");
+    setImportMessage("");
+    try {
+      const response=await fetch("/api/maps-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:mapsLink})});
+      const details=await response.json();
+      if (!response.ok) throw Error(details.error);
+      setSpotFields(current=>({...current,name:details.name,address:details.address||current.address,lat:details.lat,lng:details.lng}));
+      setImportMessage(details.address?"Check the imported name and address before saving.":"Name imported. Check it and add the address or landmark.");
+    } catch (cause) {
+      setError(cause.message||"Unable to read this Google Maps link.");
+    } finally {
+      setBusy(false);
+    }
   }
   const places=data.places.map(p=>({...p,
     queue:data.reports.find(r=>r.place_id===p.id&&r.kind==="queue"),
@@ -138,8 +165,12 @@ export default function Home() {
       {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.");}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
-        <label>Name<input name="name" required minLength={2} maxLength={100} autoFocus/></label>
-        <label>Address or landmark<input name="address" required minLength={3} maxLength={240}/></label>
+        <label>Google Maps link (optional)<input type="url" value={mapsLink} onChange={e=>setMapsLink(e.target.value)} placeholder="Paste a place or share link" maxLength={2048}/></label>
+        <button className="button" type="button" disabled={busy||!mapsLink.trim()} onClick={importSpot}>Fill from Google Maps</button>
+        {importMessage&&<p role="status" className="muted">{importMessage}</p>}
+        <label>Name<input name="name" value={spotFields.name} onChange={e=>setSpotFields({...spotFields,name:e.target.value,lat:undefined,lng:undefined})} required minLength={2} maxLength={100} autoFocus/></label>
+        <label>Address or landmark<input name="address" value={spotFields.address} onChange={e=>setSpotFields({...spotFields,address:e.target.value})} required minLength={3} maxLength={240}/></label>
+        {spotFields.lat!==undefined&&<><input type="hidden" name="lat" value={spotFields.lat}/><input type="hidden" name="lng" value={spotFields.lng}/></>}
         <div className="tags">{diets.map(tag=><button type="button" key={tag} className="chip" aria-pressed={placeTags.includes(tag)} onClick={()=>setPlaceTags(placeTags.includes(tag)?placeTags.filter(x=>x!==tag):[...placeTags,tag])}>{tag}</button>)}</div>
         <label>Typical peak hours<input name="peak" placeholder="e.g. Weekdays, noon–2 pm" maxLength={100}/></label>
         <fieldset className="place-others"><legend>Others</legend>
