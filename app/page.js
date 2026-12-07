@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {diets,waits,directions,stopsLimit} from "../lib/catalog.mjs";
+import SpotPhoto from "./spot-photo";
 
 const empty = {places:[],reports:[],lists:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
@@ -171,6 +172,7 @@ export default function Home() {
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
         {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try clearing the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
         <div className="cards">{shown.map(p=><article className="card" key={p.id}>
+          {data.googlePhotos&&<SpotPhoto id={p.id} name={p.name}/>}
           {(p.venue||p.closure)&&<div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}{p.closure&&<span className="status closure">Closure reported</span>}</div>}
           <h3><button className="text-button" onClick={()=>show("details",p)}>{p.name}</button></h3><p>{p.address}</p>
           {p.opening_hours&&<p className="muted">Opening hours · {p.opening_hours}</p>}

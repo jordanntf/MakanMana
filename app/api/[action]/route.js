@@ -17,7 +17,7 @@ export async function GET(_request,{params}) {
     user && db.from("makan_lists").select("slug,title,stops,is_public,revision").eq("owner",user.id).order("created_at",{ascending:false}).limit(100)
   ]);
   if ([places,reports,profile,lists].some(result=>result?.error)) return reply({error:"Unable to load MakanMana right now."},503);
-  return reply({places:places.data,reports:reports.data,user:!!user,handle:profile?.data?.handle,lists:lists?.data});
+  return reply({places:places.data,reports:reports.data,user:!!user,handle:profile?.data?.handle,lists:lists?.data,googlePhotos:!!process.env.GOOGLE_PLACES_API_KEY});
 }
 
 export async function POST(request,{params}) {
