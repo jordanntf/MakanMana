@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {diets,venues,waits,directions,stopsLimit} from "../lib/catalog.mjs";
 
-const empty = {places:[],reports:[],lists:[],inbox:[]};
+const empty = {places:[],reports:[],lists:[]};
 const fields = (event) => Object.fromEntries(new FormData(event.currentTarget));
 const title = (value) => value.split(" / ")[0];
 
@@ -93,7 +93,7 @@ export default function Home() {
   const submit=(action,message,extra={})=> (event)=>{event.preventDefault();write(action,{...fields(event),...extra},message);};
   return <>
     <header className="top"><div className="bar"><a href="/" className="wordmark"><img src="/icon-192.png" alt=""/>MakanMana</a>
-      <nav aria-label="Main navigation">{["Explore","My trails","Inbox"].map(t=><button key={t} aria-current={tab===t?"page":undefined} onClick={()=>{setTab(t);setError("");}}>{t}{t==="Inbox"&&data.inbox?.length>0&&<span className="count">{data.inbox.length}</span>}</button>)}</nav>
+      <nav aria-label="Main navigation">{["Explore","My trails"].map(t=><button key={t} aria-current={tab===t?"page":undefined} onClick={()=>{setTab(t);setError("");}}>{t}</button>)}</nav>
       <button className="button account" onClick={()=>show(data.user?"profile":"signin")}>{data.user?(data.handle?"@"+data.handle:"My account"):"Sign in"}</button>
     </div></header>
     <main className="shell">
@@ -116,7 +116,7 @@ export default function Home() {
           {p.tags.length>0&&<div className="tags">{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
           {p.queue&&<p className="muted">Reported wait · {p.queue.detail}</p>}
           {p.peak&&<p className="muted">Usually busy · {p.peak}</p>}
-          <div className="card-actions"><button className="button" onClick={()=>addStop(p)}>＋ Trail</button><button className="button" onClick={()=>requireUser(data.handle?"send":"profile",p)}>Recommend</button><a className="button" href={directions([p])} target="_blank" rel="noreferrer">Directions ↗</a></div>
+          <div className="card-actions"><button className="button" onClick={()=>addStop(p)}>＋ Trail</button><a className="button" href={directions([p])} target="_blank" rel="noreferrer">Directions ↗</a></div>
         </article>)}</div>
       </>}
       {tab==="My trails"&&<section className="secondary"><h1>My trails</h1>
@@ -131,21 +131,15 @@ export default function Home() {
         </div>
         {data.lists?.map(l=><article className="card" key={l.slug}><h3>{l.title}</h3><p>{l.stops.map(s=>byId[s.place]?.name).filter(Boolean).join(" → ")}</p><div className="row"><a className="button" href={trailLink(l.stops)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>{l.is_public&&<a className="button" href={"/list/"+l.slug}>Share page</a>}<button className="button" onClick={()=>show("delete_list",l)}>Delete</button></div></article>)}
       </section>}
-      {tab==="Inbox"&&<section className="secondary"><h1>Inbox</h1>
-        {!data.user?<div className="empty"><p>Sign in to receive recommendations from friends.</p><button className="button primary" onClick={()=>show("signin")}>Sign in</button></div>:<>
-          <p>{data.handle?"Share @"+data.handle+" with friends so they can send you food spots.":"Set a handle so friends can send you recommendations."} <button className="button" onClick={()=>show("profile")}>{data.handle?"Edit handle":"Set handle"}</button></p>
-          {data.inbox?.length?<div className="cards">{data.inbox.map(r=><article className="card" key={r.id}><p>From @{r.sender}</p><h3>{byId[r.place_id]?.name||"Food spot"}</h3>{r.note&&<p>{r.note}</p>}{byId[r.place_id]&&<button className="button" onClick={()=>show("details",byId[r.place_id])}>View food spot</button>}</article>)}</div>:<div className="empty">No recommendations yet.</div>}
-        </>}
-      </section>}
       {error&&!modal&&<p className="notice" role="alert">{error}</p>}
     </main>
     {notice&&<div className="notice toast" role="status">{notice}<button className="text-button" aria-label="Dismiss" onClick={()=>setNotice("")}>×</button></div>}
     {modal&&<div className="overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null);}}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
       <button className="text-button close" aria-label="Close" onClick={()=>setModal(null)}>×</button>
-      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",send:"Send a recommendation",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
+      <h2 id="dialog-title">{{signin:"Sign in",profile:"Your account",place:"Add a food spot",queue:"How long is the wait?",closure:"Report a closure",details:modal.place?.name,delete_list:"Delete this trail?"}[modal.type]}</h2>
       {error&&<p className="notice" role="alert">{error}</p>}
       {modal.type==="signin"&&<button className="button primary" disabled={busy} onClick={()=>write("google",{},"")}>Continue with Google</button>}
-      {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.").then(ok=>{if(ok&&modal.place)show("send",modal.place);});}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
+      {modal.type==="profile"&&<><form onSubmit={e=>{e.preventDefault();write("profile",fields(e),"Handle saved.");}}><label>MakanMana handle<input name="handle" pattern="[a-z0-9_]{3,24}" required defaultValue={data.handle} placeholder="e.g. farah_eats" autoFocus/></label><p className="muted">3–24 lowercase letters, digits, or underscores.</p><button className="button primary" disabled={busy}>Save handle</button></form>
         <button className="button" disabled={busy} onClick={()=>write("logout",{},"Signed out.")}>Sign out</button></>}
       {modal.type==="place"&&<form onSubmit={submit("place","Food spot added.",{tags:placeTags})}>
         <label>Name<input name="name" required minLength={2} maxLength={100} autoFocus/></label>
@@ -157,7 +151,6 @@ export default function Home() {
         </fieldset>
         <button className="button primary" disabled={busy}>Add food spot</button>
       </form>}
-      {modal.type==="send"&&<form onSubmit={submit("send","Recommendation sent.",{place:modal.place.id})}><p>{modal.place.name}</p><label>Friend’s handle<input name="handle" required maxLength={25} placeholder="@farah" autoFocus/></label><label>Note<textarea name="note" maxLength={280} placeholder="What should they order?"/></label><button className="button primary" disabled={busy}>Send recommendation</button></form>}
       {modal.type==="queue"&&<div className="row">{waits.map(w=><button className="button" key={w} disabled={busy} onClick={()=>write("queue",{place:modal.place.id,detail:w},"Queue update posted for 75 minutes.")}>{w}</button>)}</div>}
       {modal.type==="closure"&&<form onSubmit={submit("closure","Closure report posted.",{place:modal.place.id})}><label>Reason<input name="detail" required maxLength={180} autoFocus/></label><label>Expires in (hours)<input name="hours" type="number" min={1} max={168} defaultValue={4} required/></label><button className="button primary" disabled={busy}>Post closure report</button></form>}
       {modal.type==="delete_list"&&<><p>{modal.place.title}</p><button className="button primary" disabled={busy} onClick={()=>write("delete_list",{slug:modal.place.slug},"Trail deleted.")}>Delete trail</button></>}
@@ -167,7 +160,6 @@ export default function Home() {
         {modal.place.queue&&<p>Reported wait · {modal.place.queue.detail}</p>}
         {modal.place.peak&&<p>Usually busy · {modal.place.peak}</p>}
         <div className="row"><button className="button" onClick={()=>addStop(modal.place)}>＋ Trail</button>
-        <button className="button" onClick={()=>requireUser(data.handle?"send":"profile",modal.place)}>Recommend</button>
         <button className="button" onClick={()=>requireUser("queue",modal.place)}>Report queue</button><button className="button" onClick={()=>requireUser("closure",modal.place)}>Report closure</button>
         <a className="button primary" href={directions([modal.place])} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></div></>}
     </section></div>}
