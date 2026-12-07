@@ -9,7 +9,6 @@ const title = (value) => value.split(" / ")[0];
 export default function Home() {
   const [data,setData]=useState(empty);
   const [tab,setTab]=useState("Explore");
-  const [search,setSearch]=useState("");
   const [filter,setFilter]=useState([]);
   const [venue,setVenue]=useState("");
   const [modal,setModal]=useState(null);
@@ -79,7 +78,7 @@ export default function Home() {
     queue:data.reports.find(r=>r.place_id===p.id&&r.kind==="queue"),
     closure:data.reports.find(r=>r.place_id===p.id&&r.kind==="closure")
   }));
-  const shown=places.filter(p=>(p.name+" "+p.address).toLowerCase().includes(search.toLowerCase())&&(!venue||p.venue===venue)&&filter.every(tag=>p.tags.includes(tag)));
+  const shown=places.filter(p=>(!venue||p.venue===venue)&&filter.every(tag=>p.tags.includes(tag)));
   const byId=Object.fromEntries(places.map(p=>[p.id,p]));
   function addStop(p){
     if(draft.some(s=>s.place===p.id)){setNotice(p.name+" is already in your trail.");return;}
@@ -99,7 +98,6 @@ export default function Home() {
     <main className="shell">
       {tab==="Explore"&&<>
         <section className="hero"><div className="hero-copy"><h1>Where to <em>makan?</em></h1><p>Find a food spot, check the queue, and plan your next makan trail.</p>
-          <label className="search"><span aria-hidden="true">⌕</span><input aria-label="Search food spots or areas" placeholder="Search food spots or areas" value={search} onChange={e=>setSearch(e.target.value)}/></label>
         </div><img className="hero-logo" src="/logo.jpg" alt="MakanMana logo"/></section>
         <div className="discovery"><div><h2>Explore food spots</h2><p className="muted">Dietary tags are community-submitted. Confirm with the venue before visiting.</p></div>
           <button className="button primary" onClick={()=>requireUser("place")}>＋ Add a food spot</button></div>
@@ -109,7 +107,7 @@ export default function Home() {
         </div>
         <div className="results"><span>{loading?"Loading food spots…":shown.length+" food "+(shown.length===1?"spot":"spots")}</span></div>
         {loadError&&<p className="empty" role="alert">{loadError} <button className="button" onClick={refresh}>Retry</button></p>}
-        {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try a broader search or clear the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
+        {!loading&&!loadError&&shown.length===0&&<div className="empty"><h3>{places.length?"No matching spots":"Add your first food spot"}</h3><p>{places.length?"Try clearing the filters.":"Pin a favourite kopitiam, roadside stall, or neighbourhood restaurant."}</p></div>}
         <div className="cards">{shown.map(p=><article className="card" key={p.id}>
           <div className="card-head">{p.venue&&<span>{title(p.venue)}</span>}<span className={p.closure?"status closure":"status"}>{p.closure?"Closure reported":"Hours unverified"}</span></div>
           <h3><button className="text-button" onClick={()=>show("details",p)}>{p.name}</button></h3><p>{p.address}</p>
